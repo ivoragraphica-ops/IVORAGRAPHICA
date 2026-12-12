@@ -1,0 +1,88 @@
+:root {
+  --app-bg: #F6F7FB;
+  --surface: #FFFFFF;
+  --surface-muted: #F1F3F8;
+  --surface-subtle: #F8FAFC;
+  --text-primary: #172033;
+  --text-secondary: #667085;
+  --text-muted: #94A3B8;
+  --border: #E4E7EC;
+  --border-strong: #CBD5E1;
+
+  --brand: #4F46E5;
+  --brand-hover: #4338CA;
+  --brand-soft: #EEF2FF;
+  --brand-border: #C7D2FE;
+  --brand-text: #3730A3;
+
+  --success: #16845B;
+  --success-soft: #ECFDF5;
+  --success-border: #A7F3D0;
+  --success-text: #065F46;
+
+  --warning: #B7791F;
+  --warning-soft: #FFFBEB;
+  --warning-border: #FDE68A;
+  --warning-text: #92400E;
+
+  --danger: #C2413A;
+  --danger-soft: #FEF2F2;
+  --danger-border: #FECACA;
+  --danger-text: #991B1B;
+
+  --info: #2563A6;
+  --info-soft: #EFF6FF;
+  --info-border: #BFDBFE;
+  --info-text: #1E40AF;
+
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 12px 24px -4px rgba(16, 24, 40, 0.12), 0 4px 8px -2px rgba(16, 24, 40, 0.06);
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+.dark {
+  --app-bg: #0B1120;
+  --surface: #111827;
+  --surface-muted: #1E293B;
+  --surface-subtle: #162032;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --border: #1F2937;
+  --border-strong: #334155;
+
+  --brand: #6366F1;
+  --brand-hover: #4F46E5;
+  --brand-soft: rgba(99, 102, 241, 0.16);
+  --brand-border: rgba(99, 102, 241, 0.35);
+  --brand-text: #A5B4FC;
+
+  --success: #34D399;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --success-border: rgba(16, 185, 129, 0.32);
+  --success-text: #6EE7B7;
+
+  --warning: #FBBF24;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --warning-border: rgba(245, 158, 11, 0.32);
+  --warning-text: #FCD34D;
+
+  --danger: #F87171;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-border: rgba(239, 68, 68, 0.32);
+  --danger-text: #FCA5A5;
+
+  --info: #60A5FA;
+  --info-soft: rgba(59, 130, 246, 0.14);
+  --info-border: rgba(59, 130, 246, 0.32);
+  --info-text: #93C5FD;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 16px 32px -4px rgba(0, 0, 0, 0.55);
+}

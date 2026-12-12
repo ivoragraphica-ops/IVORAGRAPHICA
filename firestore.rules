@@ -1,0 +1,771 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerRead(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
+    function isWorkspaceAdmin(workspaceId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role == 'Workspace Admin';
+    }
+
+    function isValidUserSuppression(data) {
+      return data.keys().hasAll(['userId', 'email', 'reason', 'source', 'addedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'reason', 'source', 'addedAt', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 320 &&
+        data.reason in ['bounced', 'unsubscribed', 'manual_blacklist'] &&
+        data.source is string && data.source.size() <= 200 &&
+        data.addedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProspect(data) {
+      return data.keys().hasAll(['userId', 'email', 'company', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'email', 'contactName', 'company', 'industry',
+          'status', 'generatedSubject', 'generatedBody', 'needsClarification',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.email is string && data.email.size() <= 320 &&
+        (!('contactName' in data) || (data.contactName is string && data.contactName.size() <= 200)) &&
+        data.company is string && data.company.size() <= 200 &&
+        (!('industry' in data) || (data.industry is string && data.industry.size() <= 120)) &&
+        data.status in ['PENDING', 'STAGED', 'SENT', 'FAILED', 'RECOVERED'] &&
+        (!('generatedSubject' in data) || (data.generatedSubject is string && data.generatedSubject.size() <= 200)) &&
+        (!('generatedBody' in data) || (data.generatedBody is string && data.generatedBody.size() <= 12000)) &&
+        (!('needsClarification' in data) || (data.needsClarification is bool)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserCampaignState(data) {
+      return data.keys().hasAll(['userId', 'campaignId', 'status', 'processedCount', 'totalCount', 'successCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'campaignId', 'status', 'subject', 'processedCount', 'totalCount', 'successCount',
+          'scheduledAtMs', 'campaignIndex', 'subjects', 'body', 'campaignContacts', 'results',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.campaignId is string && data.campaignId.size() <= 128 &&
+        data.status in ['idle', 'running', 'paused', 'completed'] &&
+        (!('subject' in data) || (data.subject is string && data.subject.size() <= 300)) &&
+        data.processedCount is int && data.processedCount >= 0 &&
+        data.totalCount is int && data.totalCount >= 0 &&
+        data.successCount is int && data.successCount >= 0 &&
+        (!('scheduledAtMs' in data) || (data.scheduledAtMs is number && data.scheduledAtMs >= 0)) &&
+        (!('campaignIndex' in data) || (data.campaignIndex is int && data.campaignIndex >= 0)) &&
+        (!('subjects' in data) || (data.subjects is list && data.subjects.size() <= 10 && (data.subjects.size() == 0 || data.subjects[0] is string))) &&
+        (!('body' in data) || (data.body is string && data.body.size() <= 30000)) &&
+        (!('campaignContacts' in data) || (data.campaignContacts is list && data.campaignContacts.size() <= 200 && (data.campaignContacts.size() == 0 || data.campaignContacts[0] is map))) &&
+        (!('results' in data) || (data.results is list && data.results.size() <= 200 && (data.results.size() == 0 || data.results[0] is map))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserEngagementStats(data) {
+      return data.keys().hasAll(['userId', 'sent', 'opens', 'clicks', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'sent', 'opens', 'clicks', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.sent is int && data.sent >= 0 &&
+        data.opens is int && data.opens >= 0 &&
+        data.clicks is int && data.clicks >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSentThread(data) {
+      return data.keys().hasAll(['userId', 'threadId', 'recipientEmail', 'sentAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'threadId', 'recipientEmail', 'messageId', 'campaignId', 'sentAt', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.threadId is string && data.threadId.size() >= 1 && data.threadId.size() <= 128 &&
+        data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 320 &&
+        (!('messageId' in data) || (data.messageId is string && data.messageId.size() <= 128)) &&
+        (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 128)) &&
+        data.sentAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSuppressionAudit(data) {
+      return data.keys().hasAll(['userId', 'email', 'previousReason', 'reConsentNote', 'confirmedBy', 'reinstatedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'previousReason', 'reConsentNote', 'confirmedBy', 'reinstatedAt', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 320 &&
+        data.previousReason in ['unsubscribed', 'bounced', 'manual_blacklist'] &&
+        data.reConsentNote is string && data.reConsentNote.size() >= 8 && data.reConsentNote.size() <= 500 &&
+        data.confirmedBy is string && data.confirmedBy.size() >= 1 && data.confirmedBy.size() <= 320 &&
+        data.reinstatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserQuota(data) {
+      return data.keys().hasAll(['userId', 'category', 'windowDate', 'dailyCount', 'minuteTimestamps', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'category', 'windowDate', 'dailyCount', 'minuteTimestamps', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.category in ['send', 'ai', 'dns', 'suppression'] &&
+        data.windowDate is string && data.windowDate.size() <= 16 &&
+        data.dailyCount is int && data.dailyCount >= 0 &&
+        data.minuteTimestamps is list && data.minuteTimestamps.size() <= 200 &&
+        (data.minuteTimestamps.size() == 0 || data.minuteTimestamps[0] is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserIdempotencyLock(data) {
+      return data.keys().hasAll(['userId', 'lockKey', 'status', 'createdAtMs', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'lockKey', 'status', 'messageId', 'threadId', 'error', 'createdAtMs', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.lockKey is string && data.lockKey.size() >= 1 && data.lockKey.size() <= 200 &&
+        data.status in ['in_flight', 'sent', 'ambiguous_in_doubt'] &&
+        (!('messageId' in data) || (data.messageId is string && data.messageId.size() <= 128)) &&
+        (!('threadId' in data) || (data.threadId is string && data.threadId.size() <= 128)) &&
+        (!('error' in data) || (data.error is string && data.error.size() <= 500)) &&
+        data.createdAtMs is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserFollowUpSequence(data) {
+      return data.keys().hasAll(['userId', 'sequenceId', 'stepNumber', 'delayDays', 'subject', 'body', 'enabled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'sequenceId', 'stepNumber', 'delayDays', 'subject', 'body', 'enabled', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.sequenceId is string && data.sequenceId.size() >= 1 && data.sequenceId.size() <= 128 &&
+        data.stepNumber is int && data.stepNumber >= 1 && data.stepNumber <= 20 &&
+        data.delayDays is int && data.delayDays >= 1 && data.delayDays <= 90 &&
+        data.subject is string && data.subject.size() <= 300 &&
+        data.body is string && data.body.size() <= 30000 &&
+        data.enabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserFollowUpJob(data) {
+      return data.keys().hasAll([
+          'userId', 'jobId', 'jobType', 'subject', 'body', 'recipients',
+          'scheduledAtMs', 'status', 'sentCount', 'failedCount', 'skippedCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'jobId', 'jobType', 'sequenceId', 'stepNumber', 'subject', 'body', 'recipients',
+          'scheduledAtMs', 'status', 'sentCount', 'failedCount', 'skippedCount',
+          'lastError', 'completedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+        data.jobType in ['followup', 'campaign'] &&
+        (!('sequenceId' in data) || (data.sequenceId is string && data.sequenceId.size() <= 128)) &&
+        (!('stepNumber' in data) || (data.stepNumber is int && data.stepNumber >= 1 && data.stepNumber <= 20)) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 30000 &&
+        data.recipients is list && data.recipients.size() >= 1 && data.recipients.size() <= 100 &&
+        data.recipients[0] is map &&
+        data.scheduledAtMs is number && data.scheduledAtMs >= 0 &&
+        data.status in ['scheduled', 'running', 'completed', 'failed', 'cancelled'] &&
+        data.sentCount is int && data.sentCount >= 0 &&
+        data.failedCount is int && data.failedCount >= 0 &&
+        data.skippedCount is int && data.skippedCount >= 0 &&
+        (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500)) &&
+        (!('completedAtMs' in data) || (data.completedAtMs is number && data.completedAtMs >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserReconciledReply(data) {
+      return data.keys().hasAll(['userId', 'email', 'subject', 'threadId', 'reconciled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'email', 'subject', 'snippet', 'repliedAt', 'threadId',
+          'campaignId', 'outboundMessageId', 'outboundSentAt', 'reconciled',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 320 &&
+        data.subject is string && data.subject.size() <= 300 &&
+        (!('snippet' in data) || (data.snippet is string && data.snippet.size() <= 1000)) &&
+        (!('repliedAt' in data) || data.repliedAt is number) &&
+        data.threadId is string && data.threadId.size() >= 1 && data.threadId.size() <= 128 &&
+        (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 128)) &&
+        (!('outboundMessageId' in data) || (data.outboundMessageId is string && data.outboundMessageId.size() <= 128)) &&
+        (!('outboundSentAt' in data) || data.outboundSentAt is number) &&
+        data.reconciled == true &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserRoiDeal(data) {
+      return data.keys().hasAll([
+          'userId', 'dealId', 'email', 'clientName', 'companyName', 'dealValue',
+          'stage', 'closedAt', 'campaignSource', 'attributionStatus', 'crmSyncStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'dealId', 'email', 'clientName', 'companyName', 'dealValue',
+          'stage', 'closedAt', 'campaignSource', 'attributionStatus', 'attributedThreadId',
+          'crmSyncStatus', 'crmSyncedAt', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.dealId is string && data.dealId.size() >= 1 && data.dealId.size() <= 128 &&
+        data.email is string && data.email.size() >= 1 && data.email.size() <= 320 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 200 &&
+        data.companyName is string && data.companyName.size() <= 200 &&
+        data.dealValue is number && data.dealValue > 0 &&
+        data.stage in ['closed_won', 'pipeline', 'expanded'] &&
+        data.closedAt is number && data.closedAt >= 0 &&
+        data.campaignSource is string && data.campaignSource.size() <= 200 &&
+        data.attributionStatus in ['verified_outbound_match', 'manual_unlinked'] &&
+        (!('attributedThreadId' in data) || (data.attributedThreadId is string && data.attributedThreadId.size() <= 128)) &&
+        data.crmSyncStatus in ['not_synced', 'synced', 'failed'] &&
+        (!('crmSyncedAt' in data) || (data.crmSyncedAt is number && data.crmSyncedAt >= 0)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserRoiSettings(data) {
+      return data.keys().hasAll(['userId', 'campaignCost', 'crmProvider', 'crmWebhookUrl', 'autoSyncOnCreate', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'campaignCost', 'crmProvider', 'crmWebhookUrl', 'autoSyncOnCreate', 'lastSyncedAt', 'lastSyncStatus', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.campaignCost is number && data.campaignCost >= 0 &&
+        data.crmProvider in ['none', 'hubspot', 'pipedrive', 'salesforce', 'custom_webhook'] &&
+        data.crmWebhookUrl is string && data.crmWebhookUrl.size() <= 500 &&
+        data.autoSyncOnCreate is bool &&
+        (!('lastSyncedAt' in data) || (data.lastSyncedAt is number && data.lastSyncedAt >= 0)) &&
+        (!('lastSyncStatus' in data) || (data.lastSyncStatus is string && data.lastSyncStatus.size() <= 200)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserOAuthStatus(data) {
+      return data.keys().hasAll(['userId', 'provider', 'connectedEmail', 'scopes', 'lastConnectedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'provider', 'connectedEmail', 'scopes', 'lastConnectedAt', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.provider in ['google_gmail'] &&
+        data.connectedEmail is string && data.connectedEmail.size() >= 3 && data.connectedEmail.size() <= 320 &&
+        data.scopes is list && data.scopes.size() <= 10 &&
+        (data.scopes.size() == 0 || data.scopes[0] is string) &&
+        data.lastConnectedAt is number && data.lastConnectedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserWorkspaceMembershipIndex(data) {
+      return data.keys().hasAll(['userId', 'workspaceId', 'workspaceName', 'role', 'joinedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'workspaceId', 'workspaceName', 'role', 'joinedAt', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128 &&
+        data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 120 &&
+        data.role in ['Workspace Admin', 'SDR / Campaign Specialist', 'Copywriter'] &&
+        data.joinedAt is number && data.joinedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['workspaceId', 'name', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['workspaceId', 'name', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt']) &&
+        data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 320 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.keys().hasAll(['workspaceId', 'userId', 'email', 'name', 'role', 'status', 'joinedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['workspaceId', 'userId', 'email', 'name', 'role', 'status', 'joinedAt', 'inviteId', 'createdAt', 'updatedAt']) &&
+        data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 320 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.role in ['Workspace Admin', 'SDR / Campaign Specialist', 'Copywriter'] &&
+        data.status in ['Active'] &&
+        data.joinedAt is number && data.joinedAt >= 0 &&
+        (!('inviteId' in data) || (data.inviteId is string && data.inviteId.size() >= 1 && data.inviteId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceInvite(data) {
+      return data.keys().hasAll([
+          'inviteId', 'workspaceId', 'workspaceName', 'email', 'role',
+          'invitedByUid', 'invitedByEmail', 'status', 'createdAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'inviteId', 'workspaceId', 'workspaceName', 'email', 'role',
+          'invitedByUid', 'invitedByEmail', 'status', 'acceptedByUid',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.inviteId is string && data.inviteId.size() >= 1 && data.inviteId.size() <= 128 &&
+        data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128 &&
+        data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 320 &&
+        data.role in ['Workspace Admin', 'SDR / Campaign Specialist', 'Copywriter'] &&
+        data.invitedByUid is string && data.invitedByUid.size() >= 1 && data.invitedByUid.size() <= 128 &&
+        data.invitedByEmail is string && data.invitedByEmail.size() >= 3 && data.invitedByEmail.size() <= 320 &&
+        data.status in ['pending', 'accepted', 'revoked'] &&
+        (!('acceptedByUid' in data) || (data.acceptedByUid is string && data.acceptedByUid.size() >= 1 && data.acceptedByUid.size() <= 128)) &&
+        data.createdAtMs is number && data.createdAtMs >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInviteAcceptance(workspaceId, inviteId, role) {
+      return isValidId(inviteId) &&
+        exists(/databases/$(database)/documents/workspaceInvites/$(inviteId)) &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.status == 'pending' &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.workspaceId == workspaceId &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.role == role &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.email == request.auth.token.email.lower() &&
+        getAfter(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.status == 'accepted' &&
+        getAfter(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.acceptedByUid == request.auth.uid;
+    }
+
+    match /users/{userId}/suppressions/{suppressionId} {
+      allow get: if isValidId(suppressionId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(suppressionId) &&
+        isValidUserSuppression(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(suppressionId) &&
+        isValidUserSuppression(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reason', 'source', 'addedAt', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(suppressionId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/suppressionAudit/{auditId} {
+      allow get: if isValidId(auditId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(auditId) &&
+        isValidUserSuppressionAudit(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/prospects/{prospectId} {
+      allow get: if isValidId(prospectId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(prospectId) &&
+        isValidUserProspect(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(prospectId) &&
+        isValidUserProspect(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'contactName', 'company', 'industry', 'status',
+          'generatedSubject', 'generatedBody', 'needsClarification', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(prospectId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(campaignId) &&
+        isValidUserCampaignState(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(campaignId) &&
+        isValidUserCampaignState(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'completed' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'campaignId', 'status', 'subject', 'processedCount', 'totalCount', 'successCount',
+          'scheduledAtMs', 'campaignIndex', 'subjects', 'body', 'campaignContacts', 'results', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(campaignId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/engagement/{statsId} {
+      allow get: if isValidId(statsId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(statsId) &&
+        isValidUserEngagementStats(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(statsId) &&
+        isValidUserEngagementStats(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sent', 'opens', 'clicks', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(statsId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/sentThreads/{threadId} {
+      allow get: if isValidId(threadId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(threadId) &&
+        isValidUserSentThread(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(threadId) &&
+        isValidUserSentThread(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['recipientEmail', 'messageId', 'campaignId', 'sentAt', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(threadId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/quotas/{categoryId} {
+      allow get: if isValidId(categoryId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(categoryId) &&
+        isValidUserQuota(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(categoryId) &&
+        isValidUserQuota(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['windowDate', 'dailyCount', 'minuteTimestamps', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(categoryId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/idempotencyLocks/{lockId} {
+      allow get: if isValidId(lockId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(lockId) &&
+        isValidUserIdempotencyLock(incoming()) &&
+        incoming().status == 'in_flight' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(lockId) &&
+        isValidUserIdempotencyLock(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status == 'in_flight' &&
+        incoming().status in ['sent', 'ambiguous_in_doubt'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'messageId', 'threadId', 'error', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) &&
+        isValidId(lockId) &&
+        existing().userId == request.auth.uid &&
+        existing().status != 'ambiguous_in_doubt';
+    }
+
+    match /users/{userId}/followUpSequences/{sequenceId} {
+      allow get: if isValidId(sequenceId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(sequenceId) &&
+        isValidUserFollowUpSequence(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(sequenceId) &&
+        isValidUserFollowUpSequence(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().sequenceId == existing().sequenceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['stepNumber', 'delayDays', 'subject', 'body', 'enabled', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(sequenceId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/followUpJobs/{jobId} {
+      allow get: if isValidId(jobId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(jobId) &&
+        isValidUserFollowUpJob(incoming()) &&
+        incoming().status == 'scheduled' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(jobId) &&
+        isValidUserFollowUpJob(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().jobId == existing().jobId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !(existing().status in ['completed', 'cancelled']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'sentCount', 'failedCount', 'skippedCount', 'lastError', 'completedAtMs', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(jobId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/reconciledReplies/{replyId} {
+      allow get: if isValidId(replyId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(replyId) &&
+        isValidUserReconciledReply(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(replyId) &&
+        isValidUserReconciledReply(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'subject', 'snippet', 'repliedAt', 'campaignId', 'outboundMessageId', 'outboundSentAt', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(replyId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/roiDeals/{dealId} {
+      allow get: if isValidId(dealId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(dealId) &&
+        isValidUserRoiDeal(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(dealId) &&
+        isValidUserRoiDeal(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().dealId == existing().dealId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'stage', 'dealValue', 'campaignSource', 'attributionStatus',
+          'attributedThreadId', 'crmSyncStatus', 'crmSyncedAt', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(dealId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/roiSettings/{settingId} {
+      allow get: if isValidId(settingId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(settingId) &&
+        isValidUserRoiSettings(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(settingId) &&
+        isValidUserRoiSettings(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'campaignCost', 'crmProvider', 'crmWebhookUrl', 'autoSyncOnCreate',
+          'lastSyncedAt', 'lastSyncStatus', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(settingId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/oauthStatus/{providerId} {
+      allow get: if isValidId(providerId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(providerId) &&
+        isValidUserOAuthStatus(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(providerId) &&
+        isValidUserOAuthStatus(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().provider == existing().provider &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['connectedEmail', 'scopes', 'lastConnectedAt', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(providerId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/workspaceMemberships/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isOwnerRead(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isOwnerRead(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(workspaceId) &&
+        isValidUserWorkspaceMembershipIndex(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(userId)) &&
+          getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(userId)).data.role == incoming().role
+        );
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(workspaceId) &&
+        isValidUserWorkspaceMembershipIndex(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['workspaceName', 'role', 'updatedAt']) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(userId)).data.role == incoming().role;
+      allow delete: if isVerifiedOwner(userId) && isValidId(workspaceId) && existing().userId == request.auth.uid;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && (isWorkspaceMember(workspaceId) || (resource != null && existing().ownerUid == request.auth.uid));
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        isWorkspaceAdmin(workspaceId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && existing().ownerUid == request.auth.uid;
+
+      match /members/{memberUid} {
+        allow get: if isValidId(memberUid) && (isWorkspaceMember(workspaceId) || (isSignedIn() && memberUid == request.auth.uid));
+        allow list: if isSignedIn() && (existing().userId == request.auth.uid || isWorkspaceMember(workspaceId));
+        allow create: if isVerifiedUser() &&
+          isValidId(memberUid) &&
+          isValidWorkspaceMember(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().userId == memberUid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              memberUid == request.auth.uid &&
+              incoming().role == 'Workspace Admin' &&
+              existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+              getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerUid == request.auth.uid
+            ) ||
+            (
+              memberUid == request.auth.uid &&
+              'inviteId' in incoming() &&
+              isValidInviteAcceptance(workspaceId, incoming().inviteId, incoming().role)
+            ) ||
+            isWorkspaceAdmin(workspaceId)
+          );
+        allow update: if isVerifiedUser() &&
+          isValidId(memberUid) &&
+          isValidWorkspaceMember(incoming()) &&
+          isWorkspaceAdmin(workspaceId) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'name', 'status', 'updatedAt']);
+        allow delete: if isVerifiedUser() &&
+          isValidId(memberUid) &&
+          (
+            isWorkspaceAdmin(workspaceId) ||
+            memberUid == request.auth.uid
+          );
+      }
+    }
+
+    match /workspaceInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && isSignedIn() && (
+        resource == null ||
+        existing().invitedByUid == request.auth.uid ||
+        (request.auth.token.email_verified == true && existing().email == request.auth.token.email.lower()) ||
+        isWorkspaceAdmin(existing().workspaceId)
+      );
+      allow list: if isSignedIn() && (
+        existing().invitedByUid == request.auth.uid ||
+        (request.auth.token.email_verified == true && existing().email == request.auth.token.email.lower())
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(inviteId) &&
+        isValidWorkspaceInvite(incoming()) &&
+        incoming().inviteId == inviteId &&
+        incoming().invitedByUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isWorkspaceAdmin(incoming().workspaceId);
+      allow update: if isVerifiedUser() &&
+        isValidId(inviteId) &&
+        isValidWorkspaceInvite(incoming()) &&
+        incoming().inviteId == existing().inviteId &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().invitedByUid == existing().invitedByUid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status == 'pending' &&
+        (
+          (
+            existing().email == request.auth.token.email.lower() &&
+            incoming().status == 'accepted' &&
+            incoming().acceptedByUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAt'])
+          ) ||
+          (
+            isWorkspaceAdmin(existing().workspaceId) &&
+            incoming().status == 'revoked' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(inviteId) && isWorkspaceAdmin(existing().workspaceId);
+    }
+  }
+}

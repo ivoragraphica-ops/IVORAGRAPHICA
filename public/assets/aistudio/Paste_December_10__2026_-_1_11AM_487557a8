@@ -1,0 +1,452 @@
+Cold Email Automator — Complete Dashboard Redesign & Functional UX Specification
+Version: 1.0
+Prepared from: cold-email-automator (2).zip and the dashboard content supplied in chat
+Implementation target: Existing Google AI Studio project (React 19, TypeScript, Tailwind CSS v4, Lucide React, Recharts, Express backend)
+Design decision: Full visual redesign with selective UX restructuring. Preserve existing working capabilities and business logic; do not rebuild or replace the backend as part of the visual redesign.
+1. Executive direction
+Redesign the current BulkMail Pro / Cold Email Automator interface as a polished, operational B2B SaaS workspace. The application should feel like a dependable campaign operations console rather than a long form made from stacked cards.
+
+The redesign is not a feature-reduction exercise. Retain the current capabilities, but reorganize them into five understandable workspaces:
+1. Overview — current activity, campaign state, account health and primary actions.
+2. Contacts — CSV import, contact table, discovery/enrichment, blacklist and cross-campaign suppression.
+3. Ivoragraphica Studio — compose, personalize, use AI writing tools, preview and perform pre-flight QA.
+4. Inbox & Follow-ups — Gmail reply synchronization, reply guard and follow-up sequence management.
+5. Analytics — campaign history, provider acceptance, engagement, and clearly qualified manual revenue attribution.
+The primary outcome is that a user can answer these questions quickly:
+- What has actually happened?
+- What needs my attention?
+- Which contacts are eligible to contact?
+- Is this draft safe and complete to send?
+- What will happen if I press Send?
+- Which numbers are provider-confirmed, tracking-derived, manually entered, local-only or unavailable?
+Design principles
+- Evidence before optimism. Never style missing data as success.
+- Clear hierarchy. One primary action per workspace, secondary actions grouped nearby.
+- Progressive disclosure. Advanced settings remain available but do not dominate the first view.
+- Consistent interaction patterns. The same status, button, form and empty-state patterns recur everywhere.
+- Desktop-efficient, mobile-usable. Dense operational tables should remain readable without horizontal overflow where possible.
+- Preserve product identity and working behavior. Avoid unnecessary changes to backend contracts, auth, sending, suppression, QA, campaign state, and event tracking.
+2. Source-code findings that drive this redesign
+The inspected project currently has:
+- One primary App.tsx that owns a large amount of state and most of the long-form dashboard JSX.
+- A single long vertically stacked page with a centered max-w-5xl main container.
+- A small header showing BulkMail Pro, account sign-in/out, theme toggle and Clear Form.
+- CampaignPulse near the top, followed by contact import, suppression, company enrichment, Gmail follow-ups, the email composer, sending settings/results, campaign history, revenue attribution and team preview.
+- An activeTab state used for the inner Results / Engagement switch, not for primary application navigation.
+- Existing reusable components including CampaignPulse, CrossCampaignSuppressionMemory, CompanyEnrichmentModule, GmailFollowUpManager, SpamScoreEstimator, SmartSendTime, PlaceholderValidator, BounceProtectionDashboard, CampaignOverviewDashboard, RevenueROICalculator, TeamWorkspaceManager, AITemplateGeneratorModal, AIWebsiteBodyWriterModal, IvoragraphicaStudioGeneratorModal, and TemplateGalleryModal.
+- Tailwind CSS v4, Lucide React, Recharts, and Plus Jakarta Sans configured in the project.
+This means the redesign should first introduce an application shell and workspace-level layout. Do not attempt to solve the information architecture with more styling on the existing single-page stack.
+Existing capabilities to preserve and relocate
+Existing component / behavior	New workspace
+CampaignPulse	Overview, with truthful metric naming
+CSV upload, template download, contact filtering, contact table, tags	Contacts
+Global blacklist settings	Contacts → Suppression & exclusions
+CrossCampaignSuppressionMemory	Contacts → Suppression & exclusions
+CompanyEnrichmentModule	Contacts → Prospect research
+GmailFollowUpManager	Inbox & Follow-ups
+Composer, subjects, A/B subjects, BCC, body, variables, attachments, live preview	Ivoragraphica Studio
+Ivoragraphica AI, AI template generation, AI website body writer, template gallery	Ivoragraphica Studio actions/tools
+SpamScoreEstimator, PlaceholderValidator, DNS/SPF/DMARC checks, unsubscribe controls	Ivoragraphica Studio → Pre-flight QA
+Schedule, smart send time, delay, warmup, bounce circuit breaker, send controls	Ivoragraphica Studio → Send setup
+Results and engagement tabs	Analytics → Campaign detail
+CampaignOverviewDashboard and history table	Analytics
+RevenueROICalculator	Analytics → Attribution, explicitly marked manual/browser-local if that remains its implementation
+TeamWorkspaceManager	Workspace settings, explicitly marked preview/local if not backed by a server team directory
+
+
+3. Information architecture and navigation
+Desktop shell
+Create a stable app shell with:
+- Left sidebar: 240–256 px expanded width; collapsible to an icon rail around 72 px.
+- Top bar: workspace/page title, optional breadcrumb, connection/notification area, account menu and a compact theme toggle.
+- Main content: flexible width, maximum comfortable content width around 1440 px; use a consistent 24–32 px page gutter.
+- Mobile: sidebar becomes a slide-over drawer; top bar retains menu, page name and account controls.
+Recommended sidebar order:
+1. Overview
+2. Contacts
+3. Ivoragraphica Studio (visually emphasized as the core campaign workspace)
+4. Inbox & Follow-ups
+5. Analytics
+Below a divider, place Workspace / Settings. Do not add routes or screens for functionality that does not exist. Workspace settings may contain only the current account/theme and the existing preview-only team roster until a genuine settings/team backend is implemented.
+
+Each nav item needs:
+- Icon and label.
+- Selected state with a subtle accent rail or tinted background.
+- Optional evidence-backed badge counts (for example, unmatched reply review or active campaign count); never fabricate counts.
+- Accessible tooltip when the sidebar is collapsed.
+- Keyboard focus and active-state semantics.
+Use an internal activeWorkspace state if no router is present. Prefer real routes only if a router is already installed or the implementation adds one deliberately. Do not add a new router dependency solely for this redesign.
+Page headers
+Every workspace begins with:
+- Title.
+- One-line explanation of the task this workspace supports.
+- A small contextual status only when its source is real and current.
+- One primary action on the right where appropriate.
+Avoid repeating the same global dashboard metrics on every page.
+4. Visual design system
+Brand direction
+Visual character: calm, precise, premium B2B SaaS; operational rather than playful; minimal without looking empty.
+
+Keep the established Plus Jakarta Sans font. Use Lucide icons consistently. Use Recharts only for data-backed charts. Avoid heavy gradients, noisy shadows, large emoji, excessive uppercase microcopy, and too many colored badges.
+Color tokens
+Use semantic CSS variables rather than relying on scattered hard-coded Tailwind colors.
+Token	Light theme	Purpose
+--app-bg	#F6F7FB	Application canvas
+--surface	#FFFFFF	Cards, panels, menus
+--surface-muted	#F1F3F8	Secondary surfaces
+--text-primary	#172033	Main text
+--text-secondary	#667085	Supporting text
+--border	#E4E7EC	Default borders
+--brand	#4F46E5	Primary action / active navigation
+--brand-soft	#EEF2FF	Subtle selected backgrounds
+--success	#16845B	Confirmed success only
+--warning	#B7791F	Attention / caution
+--danger	#C2413A	Blocking errors / destructive actions
+--info	#2563A6	Informational state
+
+
+Dark mode should use a deliberately designed palette with comparable contrast, not broad selectors that recolor every div.bg-white indiscriminately. Keep semantic tokens consistent across both themes.
+Typography
+- Page title: 26–30 px, semibold/bold.
+- Section title: 16–18 px, semibold.
+- Body: 14–15 px, regular.
+- Supporting/meta: 12–13 px, medium or regular.
+- KPI value: 28–34 px, semibold; use tabular numerals.
+- Form labels: 13 px, medium.
+Do not use tiny 10 px uppercase labels for essential information. Keep labels readable.
+Layout and surfaces
+- Base spacing scale: 4, 8, 12, 16, 20, 24, 32 px.
+- Cards: 12–16 px radius, one-pixel border, very subtle shadow only where elevation helps.
+- Inputs: minimum 40–44 px height; clear focus ring; persistent labels.
+- Buttons: 40–44 px height for primary actions; icon-only controls require tooltip and accessible label.
+- Tables: sticky header where useful, aligned numeric columns, clear row hover, readable empty states.
+- Use compact section dividers and whitespace instead of nested bordered boxes.
+Motion
+Use short, purposeful transitions for navigation, drawers, menus, and state changes. Respect prefers-reduced-motion. Avoid applying a global transition to every CSS property on every element; use targeted transition classes.
+5. Workspace specifications
+5.1 Overview
+Purpose
+A trustworthy command center. It summarizes real account activity and points the user toward the next useful action.
+Layout
+1. Page header: Overview with a concise status summary.
+2. Connection strip: Google account, Gmail API connection, and tracking status. Each status must come from an actual current health check or auth state; use “Not checked” / “Reconnect” / “Unavailable” as appropriate.
+3. KPI row (4 cards maximum):
+   - Provider-accepted messages (date range).
+   - Tracked opens or unique open events (with tracking caveat).
+   - Tracked clicks / unique clickers (be explicit which is shown).
+   - Matched replies (only messages linked to actual campaign contacts/threads).
+4. Campaign activity chart or activity timeline.
+5. Active / scheduled / paused campaign panel.
+6. “Next actions” panel: Import contacts, Create campaign, Review replies, Resolve QA issue. Show only actions that are relevant to actual state.
+7. Recent campaign activity table/list.
+Metric language requirements
+- Do not call opens/clicks “deliverability.” Use Engagement or Tracked engagement.
+- Use Provider accepted rather than Delivered unless a delivery event is independently confirmed.
+- Explain that open tracking can be incomplete or inflated by mail privacy/security systems where appropriate.
+- For a metric with a zero denominator, show — and “No tracked activity yet,” not a misleading 0.0%.
+- Include the date window and denominator, e.g. “12 opens / 84 provider-accepted messages, last 24 hours.”
+- Do not show positive deltas or trend arrows without a valid comparison period.
+- Do not use “Live” when data is fetched on a manual refresh or not actually streaming. Use “Updated at …” or “Refresh to check.”
+Empty overview
+When no campaigns exist, show a useful onboarding empty state:
+- “Your workspace is ready.”
+- Primary CTA: “Import contacts.”
+- Secondary CTA: “Create a draft.”
+- A small three-step explanation: Import → Compose & check → Send.
+- No zero-value charts with fabricated sample data.
+5.2 Contacts
+Use a tabbed or segmented secondary navigation:
+- Contact list
+- Import
+- Prospect research
+- Suppression & exclusions
+Contact list
+- Header with total loaded contacts and eligible-to-send contacts, clearly distinguished.
+- Search by email/name/company.
+- Filters for tags, source and valid operational statuses.
+- Main table columns: Contact, Company, Role, Source, Eligibility, Added.
+- Row action menu: view/edit, exclude, export where implemented.
+- Bulk actions must clearly show affected count and require confirmation for destructive changes.
+- Do not label an address “verified” unless the exact individual-mailbox verification has actually been performed and the method supports that conclusion.
+Import
+- Large drag-and-drop / browse CSV dropzone.
+- Download blank CSV template.
+- Show required email column and supported optional fields.
+- Import flow: upload → map columns → preview rows → validate duplicates/suppression → confirm import.
+- Before commit, show: rows read, valid rows, duplicates, invalid rows, suppressed rows, and rows to import.
+- Do not import silently with fabricated field defaults.
+Prospect research
+Relocate CompanyEnrichmentModule here. Clearly describe the capability as company/domain pattern research. If it performs DNS MX/SPF/DMARC checks, say so. It must not imply that a specific person's mailbox exists based only on domain DNS. Explain whether public pages are actually crawled; never imply webpage crawling if it is not.
+Suppression & exclusions
+- Summary cards: Unsubscribed, confirmed hard bounce, manual block, other policy exclusion.
+- List with email, reason, source campaign, date and source/event evidence where available.
+- Search and filter.
+- Export suppression list.
+- Keep opt-outs protected. Do not provide a generic “Clear Unsubscribes” action that can erase legal opt-out memory. Reinstatement must require documented, explicit consent, an authorized workflow, an audit record and clear confirmation.
+- Temporary failures and configuration/auth failures must not be presented as permanent bounces.
+- Global blacklist should be a separate, collapsible settings panel, not mixed into the CSV upload controls.
+- If an item is browser-local rather than server-persistent, label it explicitly and do not call it cross-campaign persistent.
+Empty contacts state
+Show “No contacts imported yet,” the CSV requirements and a single primary “Import CSV” action. Do not show fake contact rows.
+5.3 Ivoragraphica Studio
+This is the central creation workspace and should receive the strongest visual focus.
+Primary page structure
+Use a campaign creation stepper or clear section sequence:
+1. Audience
+2. Message
+3. Pre-flight QA
+4. Schedule & send
+The audience step should show the currently eligible recipient count and link back to Contacts. Do not duplicate or create a second contact source of truth.
+Desktop composition
+Use a responsive two-column editor:
+- Main column (roughly 60–65%): subject line(s), A/B subject variants, email body, variables, BCC, attachments, template controls and AI-writing actions.
+- Right column (roughly 35–40%): live preview, selected preview contact, personalization validation, QA summary and campaign readiness.
+- On smaller screens, stack the preview below the editor and allow a compact sticky “Review & send” footer.
+AI tools
+Place the following as consistent toolbar actions rather than competing colorful banners:
+- Ivoragraphica Studio AI.
+- AI Template Generator.
+- AI Website Body Writer.
+- Load template / Save as template.
+Use a compact modal or side panel for tool selection. Preserve the actual component behavior and existing callbacks.
+Email editor
+- Clear subject field and subject variant management.
+- Body editor with visible variable/token helper.
+- Show unresolved personalization tokens in the preview and QA panel.
+- Add global variables in a discreet expandable section.
+- BCC and attachments under “Additional settings,” not in the main visual path.
+- Preview contact selector should show the exact contact used for rendering.
+- If no contact is loaded, show a sample-free preview state and do not invent example data.
+Pre-flight QA
+Display deterministic server-side QA outcomes, not AI self-evaluation.
+- Overall state: Ready, Needs attention, or Blocked.
+- Each rule: pass/warn/block, short reason, fix suggestion and direct control link.
+- Make the distinction between copy heuristics and real technical checks.
+- DNS/SPF/DMARC outcomes must be domain-level checks. Never claim individual mailbox existence.
+- A warning must not be styled as a pass. A blocking issue must prevent sending on the server, not only hide the button in the browser.
+- Do not describe a heuristic “spam score” as a guaranteed inbox placement or spam-filter verdict.
+Schedule & send
+Put advanced sending controls into an accordion or secondary configuration panel:
+- Schedule date/time.
+- Smart send time recommendations, clearly labeled as historical campaign-derived or general reference data.
+- Delay between messages.
+- Warmup mode, with precise explanation of what it actually does; do not promise improved reputation.
+- Bounce circuit breaker and configured threshold.
+- Open/click tracking options and read receipt request.
+- Canonical signed unsubscribe option and header behavior.
+The final send panel must show:
+- Number of eligible contacts.
+- Number excluded (suppressed/invalid/duplicate), with a breakdown.
+- Subject preview.
+- QA status.
+- Sending method/account.
+- Delay and schedule.
+- A clear final confirmation before starting.
+After sending, report provider-accepted, failed, suppressed, skipped and uncertain outcomes separately. Do not equate provider acceptance with inbox delivery.
+5.4 Inbox & Follow-ups
+Main sections
+- Gmail connection card.
+- Last successful sync timestamp / current sync state.
+- Reply summary: matched campaign replies, unmatched inbox replies, pending non-repliers.
+- Reply inbox list.
+- Follow-up sequence builder.
+Critical attribution behavior
+- Only count replies as campaign replies when there is evidence linking the thread/message to a real sent campaign and contact.
+- Unmatched or historical Gmail messages must be placed in an “Unmatched inbox activity” view, not silently counted in campaign metrics.
+- An empty reply state should explain that no matched replies have been found; never preload sample reply records.
+- Show why follow-up was disarmed and which contact/thread caused it.
+- Follow-up sends must re-check suppression, reply status, authorization, quotas and QA immediately before dispatch.
+Browser-assisted scheduling
+If follow-up automation requires a browser tab to remain open, make that limitation visible next to the scheduling controls and in the sequence status. Do not label it autonomous or background scheduling.
+Follow-up sequence design
+- Steps in a vertical timeline or step cards.
+- Each step displays delay, subject and draft body.
+- Clear enable/disable state.
+- Show eligible non-replier count and matched replier exclusion count.
+- Before sending, show a final target count and confirm action.
+5.5 Analytics
+Page sections
+1. Campaign performance overview.
+2. Campaign history table.
+3. Engagement detail for a selected campaign.
+4. Revenue attribution.
+Metrics taxonomy
+Use separate metric families:
+- Dispatch: attempted, provider-accepted, provider-rejected/failed, uncertain.
+- Engagement: tracked opens, tracked clicks, unique recipients with opens/clicks if truly deduplicated.
+- Replies: matched replies, unmatched inbox messages.
+- Conversion: manually attributed closed deals or verified CRM outcomes.
+Never merge these into one “success rate” without naming the underlying numerator and denominator.
+Campaign history
+- Search/filter by campaign, status and date.
+- Columns: campaign, date, audience, provider-accepted, failed/uncertain, tracked opens, clicks, matched replies.
+- Open campaign details to show timeline and underlying events.
+- Download logs only when actual data exists and the export reflects the selected scope.
+- Do not celebrate high provider-acceptance rates as “deliverability” or “high performer” unless the label is explicitly qualified.
+Revenue attribution
+If RevenueROICalculator remains browser-local/localStorage:
+- Show a clear Manual attribution — saved in this browser only label.
+- Do not present it as verified billing or CRM revenue.
+- Explain that estimated campaign cost is user-entered, not actual infrastructure billing.
+- Calculate ROI only from the entered cost and manually attributed deals.
+- Do not put these figures into the global workspace KPIs.
+Team roster
+If TeamWorkspaceManager is still a browser-local preview:
+- Move it under Workspace / Settings.
+- Label Local preview — invitations and shared roles are not connected.
+- Do not use “active teammates” as though it reflects backend membership.
+6. Status, data provenance and empty-state system
+Create shared status components and use them consistently.
+Status vocabulary
+State	Meaning	Visual treatment
+Connected	Authenticated integration currently confirmed	Neutral/success accent
+Disconnected	Not connected or token absent	Neutral/attention
+Checking	Request in progress	Spinner + text
+Updated at	Last successful refresh time	Neutral
+Provider accepted	SMTP/Gmail provider accepted the dispatch request	Informational, not “delivered”
+Failed	Confirmed dispatch failure	Danger
+Uncertain	Provider outcome cannot be confirmed	Warning; do not blindly retry
+Suppressed	Intentionally excluded due to suppression rule	Neutral/amber
+No data yet	No qualifying event exists	Neutral empty state
+Demo / Preview	Local or preview-only functionality	Clearly labeled neutral badge
+
+
+Use accessible text plus icon, not color alone.
+Universal states required for every major card/page
+- Loading skeleton.
+- Empty state.
+- Error state with retry where safe.
+- Loaded state with “updated at” information.
+- Partial state when some data sources are unavailable.
+Do not show the previous data as fresh after an API failure without displaying a stale-data warning and the last successful fetch time.
+7. Responsive behavior and accessibility
+Breakpoints
+- Large desktop: full sidebar + multi-column workspaces.
+- Tablet: collapsible icon rail; reduce multi-column layouts to one primary column plus collapsible insight panel.
+- Mobile: drawer navigation; single-column cards; sticky bottom primary action only when it does not obscure content.
+Accessibility
+- Meet WCAG AA contrast targets for text and controls.
+- Keyboard-operable navigation, modals, menus, tables and form controls.
+- Visible focus rings.
+- Semantic headings and landmark elements.
+- Persistent labels; placeholders are not labels.
+- Accessible names for icon-only buttons.
+- Dialogs trap focus and return focus to the trigger.
+- Respect reduced motion.
+- Charts need an accessible summary or tabular equivalent.
+- Do not rely on red/green alone to communicate status.
+8. Component architecture and implementation strategy
+Do not rewrite the whole app in one pass
+The current App.tsx combines extensive application state, service calls and visual structure. Refactor incrementally so UI changes do not destabilize sending logic.
+
+Recommended structure:
+src/
+  app/
+    AppShell.tsx
+    SidebarNavigation.tsx
+    TopBar.tsx
+    WorkspaceRouter.tsx
+  pages/
+    OverviewPage.tsx
+    ContactsPage.tsx
+    StudioPage.tsx
+    InboxFollowUpsPage.tsx
+    AnalyticsPage.tsx
+    WorkspaceSettingsPage.tsx
+  components/
+    ui/
+      Button.tsx
+      Card.tsx
+      StatusBadge.tsx
+      MetricCard.tsx
+      EmptyState.tsx
+      LoadingState.tsx
+      ErrorState.tsx
+      PageHeader.tsx
+      ConfirmDialog.tsx
+      DataTable.tsx
+    ...existing components...
+  styles/
+    tokens.css
+This is a suggested organization, not permission to create duplicate sources of truth. Keep campaign/auth/suppression/QA state in the existing state owners or move it behind explicit hooks/services in a controlled refactor.
+Implementation safety rules
+- Preserve API endpoint names and request/response contracts unless a separate backend migration is explicitly approved.
+- Preserve Firebase/Google auth behavior and token attachment.
+- Preserve send authorization, suppression checks, idempotency, unsubscribe signing, QA rules, tracking token resolution and campaign recovery.
+- Do not move provider secrets to the client.
+- Do not create mock metrics or sample contacts to make redesigned charts look populated.
+- Do not add fake “connected” statuses.
+- Do not reimplement analytics formulas in multiple components; derive metrics in one typed selector/aggregation layer.
+- Do not silently replace server-persisted data with localStorage.
+- Keep local-only features visibly identified as local-only.
+- Keep all existing feature modals functional and reachable.
+- Do not remove feature behavior simply because it is not visible in the first viewport.
+CSS refactor
+Replace broad .dark overrides that target generic elements such as every div.bg-white with explicit semantic classes/tokens. Avoid global transition selectors. Define a compact token layer for color, border, radius, spacing, shadow, typography and focus.
+9. Acceptance criteria
+The redesign is accepted only when all of the following are true:
+Navigation and layout
+- [ ] Five primary workspaces exist and can be navigated by mouse and keyboard.
+- [ ] Sidebar can collapse on desktop and becomes a drawer on mobile.
+- [ ] Each workspace has a clear title, description and primary action.
+- [ ] No giant single-page scroll is required to reach unrelated features.
+- [ ] Existing dialogs and modules remain reachable.
+Functional preservation
+- [ ] CSV import/template/export still work.
+- [ ] Contact search, filters and pagination still work.
+- [ ] Global blacklist and suppression functions still work with existing authorization rules.
+- [ ] Prospect research/enrichment still uses the existing approved backend routes.
+- [ ] Gmail reply synchronization and follow-up arming/disarming still work.
+- [ ] AI template generation, Ivoragraphica Studio and website body writer still work.
+- [ ] The 10-rule deterministic QA gate still blocks sending server-side.
+- [ ] Schedule, smart send time, delays, warmup and bounce circuit breaker still work as implemented.
+- [ ] Gmail and SMTP dispatch preserve suppression and idempotency behavior.
+- [ ] Tracking and unsubscribe links remain canonical and signed.
+- [ ] Campaign results/history and downloads still work.
+Data truthfulness
+- [ ] No zero-denominator percentage appears as a meaningful 0% rate; show “No data yet” or —.
+- [ ] Opens/clicks are not labeled deliverability.
+- [ ] Provider acceptance is not labeled inbox delivery.
+- [ ] Reply metrics include only matched campaign replies.
+- [ ] DNS checks do not claim individual mailbox existence.
+- [ ] Manual revenue/local roster features are explicitly labeled local/preview-only if that remains accurate.
+- [ ] All charts use actual data or honest empty states.
+- [ ] No fabricated positive trend, delta, sample row or connected indicator appears.
+Quality
+- [ ] npm test passes.
+- [ ] npm run lint or tsc --noEmit passes.
+- [ ] npm run build passes.
+- [ ] Desktop, tablet and mobile layouts are checked.
+- [ ] Light and dark themes are checked.
+- [ ] No browser console errors or React key warnings are introduced.
+- [ ] Keyboard navigation and visible focus states are checked.
+10. Recommended implementation phases
+Phase A — Design foundation
+1. Add semantic design tokens.
+2. Refactor shared page/card/button/status components.
+3. Replace the existing header with the new app shell and primary navigation.
+4. Implement responsive sidebar and top bar.
+Phase B — Move existing features into workspaces
+1. Overview: Campaign Pulse, connection states, active campaign summary and recent activity.
+2. Contacts: import, table, enrichment and suppression.
+3. Studio: composer, AI tools, preview, QA and send setup.
+4. Inbox: Gmail sync and follow-up sequences.
+5. Analytics: results, engagement, history, revenue attribution and local team preview under settings.
+Phase C — Truthfulness and state polish
+1. Audit every metric label and denominator.
+2. Correct misleading 0%, “Live,” “Deliverability,” “Verified,” and “Persistent” labels.
+3. Add empty/loading/error/stale states.
+4. Add confirmations and clear affected-record counts for destructive actions.
+Phase D — Regression and acceptance
+Run the full automated test suite and verify all critical workflows manually. Do not perform real email dispatch as part of UI acceptance unless a controlled test mailbox and explicit authorization are configured.
+11. Final implementation instruction
+Implement this redesign in the existing project. Do not return only a proposal or screenshot. First inspect the current component props, event handlers and state ownership, then make the UI changes in controlled phases. Keep the current product branding unless a brand asset/name already exists in the project that clearly supersedes it.
+
+The final result should be a coherent, responsive SaaS workspace with the same existing product capabilities, clearer navigation, more readable data, trustworthy state communication and no regressions to sending safety or backend behavior.
+
+Before finishing, provide:
+1. A concise list of files added/changed.
+2. A feature-preservation checklist.
+3. Test/build results actually executed.
+4. Any known gaps or workflows that remain local/preview-only or require live credentials.
+5. Screenshots or preview evidence for Overview, Contacts, Ivoragraphica Studio, Inbox & Follow-ups, Analytics, and mobile navigation if the environment supports them.

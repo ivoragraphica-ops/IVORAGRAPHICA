@@ -1,0 +1,714 @@
+{
+  "entities": {
+    "UserSuppression": {
+      "title": "UserSuppression",
+      "description": "Per-user suppressed email address (unsubscribed, hard bounce, or manual blacklist).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Normalized lowercase recipient email address.",
+          "maxLength": 320
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["bounced", "unsubscribed", "manual_blacklist"],
+          "description": "Reason the recipient is suppressed.",
+          "maxLength": 32
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin or action that added the suppression entry.",
+          "maxLength": 200
+        },
+        "addedAt": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp when suppression was recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "email", "reason", "source", "addedAt", "createdAt", "updatedAt"]
+    },
+    "UserProspect": {
+      "title": "UserProspect",
+      "description": "Ivoragraphica Studio prospect dossier, QA status, and personalized draft.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 320
+        },
+        "contactName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "industry": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "STAGED", "SENT", "FAILED", "RECOVERED"],
+          "maxLength": 32
+        },
+        "generatedSubject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "generatedBody": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "needsClarification": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "company", "status", "createdAt", "updatedAt"]
+    },
+    "UserCampaignState": {
+      "title": "UserCampaignState",
+      "description": "Active campaign checkpoint and batch history summary owned by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "running", "paused", "completed"],
+          "maxLength": 32
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "processedCount": {
+          "type": "integer"
+        },
+        "totalCount": {
+          "type": "integer"
+        },
+        "successCount": {
+          "type": "integer"
+        },
+        "scheduledAtMs": {
+          "type": "number"
+        },
+        "campaignIndex": {
+          "type": "integer"
+        },
+        "subjects": {
+          "type": "array"
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "campaignContacts": {
+          "type": "array"
+        },
+        "results": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "campaignId", "status", "processedCount", "totalCount", "successCount", "createdAt", "updatedAt"]
+    },
+    "UserEngagementStats": {
+      "title": "UserEngagementStats",
+      "description": "Per-user aggregated outreach send, open, and click counters.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sent": {
+          "type": "integer"
+        },
+        "opens": {
+          "type": "integer"
+        },
+        "clicks": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "sent", "opens", "clicks", "createdAt", "updatedAt"]
+    },
+    "UserSentThread": {
+      "title": "UserSentThread",
+      "description": "Tracked Gmail thread metadata for strict outreach reply attribution.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "threadId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recipientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 320
+        },
+        "messageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sentAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "threadId", "recipientEmail", "sentAt", "createdAt", "updatedAt"]
+    },
+    "UserSuppressionAudit": {
+      "title": "UserSuppressionAudit",
+      "description": "Append-only audit trail recording documented opt-out reinstatements.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 320
+        },
+        "previousReason": {
+          "type": "string",
+          "enum": ["unsubscribed", "bounced", "manual_blacklist"],
+          "maxLength": 32
+        },
+        "reConsentNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "confirmedBy": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "reinstatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "previousReason", "reConsentNote", "confirmedBy", "reinstatedAt", "createdAt", "updatedAt"]
+    },
+    "UserQuota": {
+      "title": "UserQuota",
+      "description": "Per-user sliding-window and daily API quota counters.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "enum": ["send", "ai", "dns", "suppression"],
+          "maxLength": 32
+        },
+        "windowDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "dailyCount": {
+          "type": "integer"
+        },
+        "minuteTimestamps": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "category", "windowDate", "dailyCount", "minuteTimestamps", "createdAt", "updatedAt"]
+    },
+    "UserIdempotencyLock": {
+      "title": "UserIdempotencyLock",
+      "description": "Per-user send deduplication lock preserving sent and ambiguous outcomes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lockKey": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_flight", "sent", "ambiguous_in_doubt"],
+          "maxLength": 32
+        },
+        "messageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "threadId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "lockKey", "status", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "UserFollowUpSequence": {
+      "title": "UserFollowUpSequence",
+      "description": "Server-persisted follow-up step templates owned by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "sequenceId": { "type": "string", "maxLength": 128 },
+        "stepNumber": { "type": "integer" },
+        "delayDays": { "type": "integer" },
+        "subject": { "type": "string", "maxLength": 300 },
+        "body": { "type": "string", "maxLength": 30000 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sequenceId", "stepNumber", "delayDays", "subject", "body", "enabled", "createdAt", "updatedAt"]
+    },
+    "UserFollowUpJob": {
+      "title": "UserFollowUpJob",
+      "description": "Server-side scheduled follow-up or campaign dispatch job queue record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "jobType": { "type": "string", "enum": ["followup", "campaign"], "maxLength": 32 },
+        "sequenceId": { "type": "string", "maxLength": 128 },
+        "stepNumber": { "type": "integer" },
+        "subject": { "type": "string", "maxLength": 300 },
+        "body": { "type": "string", "maxLength": 30000 },
+        "recipients": { "type": "array" },
+        "scheduledAtMs": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "running", "completed", "failed", "cancelled"],
+          "maxLength": 32
+        },
+        "sentCount": { "type": "integer" },
+        "failedCount": { "type": "integer" },
+        "skippedCount": { "type": "integer" },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "completedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "jobId",
+        "jobType",
+        "subject",
+        "body",
+        "recipients",
+        "scheduledAtMs",
+        "status",
+        "sentCount",
+        "failedCount",
+        "skippedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserReconciledReply": {
+      "title": "UserReconciledReply",
+      "description": "Thread-reconciled Gmail reply persisted per user to disarm follow-ups.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "subject": { "type": "string", "maxLength": 300 },
+        "snippet": { "type": "string", "maxLength": 1000 },
+        "repliedAt": { "type": "number" },
+        "threadId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "outboundMessageId": { "type": "string", "maxLength": 128 },
+        "outboundSentAt": { "type": "number" },
+        "reconciled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "subject", "threadId", "reconciled", "createdAt", "updatedAt"]
+    },
+    "UserRoiDeal": {
+      "title": "UserRoiDeal",
+      "description": "Server-persisted ROI deal and outbound attribution record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "dealId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "clientName": { "type": "string", "maxLength": 200 },
+        "companyName": { "type": "string", "maxLength": 200 },
+        "dealValue": { "type": "number" },
+        "stage": { "type": "string", "enum": ["closed_won", "pipeline", "expanded"], "maxLength": 32 },
+        "closedAt": { "type": "number" },
+        "campaignSource": { "type": "string", "maxLength": 200 },
+        "attributionStatus": {
+          "type": "string",
+          "enum": ["verified_outbound_match", "manual_unlinked"],
+          "maxLength": 48
+        },
+        "attributedThreadId": { "type": "string", "maxLength": 128 },
+        "crmSyncStatus": {
+          "type": "string",
+          "enum": ["not_synced", "synced", "failed"],
+          "maxLength": 32
+        },
+        "crmSyncedAt": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dealId",
+        "email",
+        "clientName",
+        "companyName",
+        "dealValue",
+        "stage",
+        "closedAt",
+        "campaignSource",
+        "attributionStatus",
+        "crmSyncStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserRoiSettings": {
+      "title": "UserRoiSettings",
+      "description": "Server-persisted campaign cost and CRM webhook configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "campaignCost": { "type": "number" },
+        "crmProvider": {
+          "type": "string",
+          "enum": ["none", "hubspot", "pipedrive", "salesforce", "custom_webhook"],
+          "maxLength": 32
+        },
+        "crmWebhookUrl": { "type": "string", "maxLength": 500 },
+        "autoSyncOnCreate": { "type": "boolean" },
+        "lastSyncedAt": { "type": "number" },
+        "lastSyncStatus": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "campaignCost", "crmProvider", "crmWebhookUrl", "autoSyncOnCreate", "createdAt", "updatedAt"]
+    },
+    "UserOAuthStatus": {
+      "title": "UserOAuthStatus",
+      "description": "Non-secret persistent Gmail integration connection metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["google_gmail"], "maxLength": 32 },
+        "connectedEmail": { "type": "string", "format": "email", "maxLength": 320 },
+        "scopes": { "type": "array" },
+        "lastConnectedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "provider", "connectedEmail", "scopes", "lastConnectedAt", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Multi-user team workspace container with owner attribution.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "name", "ownerUid", "ownerEmail", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Role-based member record scoped under a workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["Workspace Admin", "SDR / Campaign Specialist", "Copywriter"],
+          "maxLength": 48
+        },
+        "status": { "type": "string", "enum": ["Active"], "maxLength": 32 },
+        "joinedAt": { "type": "number" },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "userId", "email", "name", "role", "status", "joinedAt", "createdAt", "updatedAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Server-tracked team workspace invitation with lifecycle status.",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "role": {
+          "type": "string",
+          "enum": ["Workspace Admin", "SDR / Campaign Specialist", "Copywriter"],
+          "maxLength": 48
+        },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "invitedByEmail": { "type": "string", "format": "email", "maxLength": 320 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"], "maxLength": 32 },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inviteId",
+        "workspaceId",
+        "workspaceName",
+        "email",
+        "role",
+        "invitedByUid",
+        "invitedByEmail",
+        "status",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserWorkspaceMembershipIndex": {
+      "title": "UserWorkspaceMembershipIndex",
+      "description": "Per-user membership index pointing to workspaces the user belongs to.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["Workspace Admin", "SDR / Campaign Specialist", "Copywriter"],
+          "maxLength": 48
+        },
+        "joinedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "workspaceId", "workspaceName", "role", "joinedAt", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/suppressions/{suppressionId}": {
+      "schema": {
+        "$ref": "#/entities/UserSuppression"
+      },
+      "description": "Suppressed recipient records scoped strictly to the owning user."
+    },
+    "/users/{userId}/suppressionAudit/{auditId}": {
+      "schema": {
+        "$ref": "#/entities/UserSuppressionAudit"
+      },
+      "description": "Append-only opt-out reinstatement audit trail scoped strictly to the owning user."
+    },
+    "/users/{userId}/prospects/{prospectId}": {
+      "schema": {
+        "$ref": "#/entities/UserProspect"
+      },
+      "description": "Ivoragraphica Studio prospect dossiers and personalized outreach drafts."
+    },
+    "/users/{userId}/campaigns/{campaignId}": {
+      "schema": {
+        "$ref": "#/entities/UserCampaignState"
+      },
+      "description": "Campaign checkpoint state and summary metrics scoped to the owning user."
+    },
+    "/users/{userId}/engagement/{statsId}": {
+      "schema": {
+        "$ref": "#/entities/UserEngagementStats"
+      },
+      "description": "Aggregated outreach send, open, and click counters scoped to the owning user."
+    },
+    "/users/{userId}/sentThreads/{threadId}": {
+      "schema": {
+        "$ref": "#/entities/UserSentThread"
+      },
+      "description": "Gmail thread attribution records for outbound dispatches."
+    },
+    "/users/{userId}/quotas/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/UserQuota"
+      },
+      "description": "Per-user per-category rate-limit and daily quota state."
+    },
+    "/users/{userId}/idempotencyLocks/{lockId}": {
+      "schema": {
+        "$ref": "#/entities/UserIdempotencyLock"
+      },
+      "description": "Per-user send deduplication locks preventing duplicate email delivery."
+    },
+    "/users/{userId}/followUpSequences/{sequenceId}": {
+      "schema": {
+        "$ref": "#/entities/UserFollowUpSequence"
+      },
+      "description": "User-owned follow-up copy steps and delays."
+    },
+    "/users/{userId}/followUpJobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/UserFollowUpJob"
+      },
+      "description": "Server-side scheduled follow-up and campaign execution queue jobs."
+    },
+    "/users/{userId}/reconciledReplies/{replyId}": {
+      "schema": {
+        "$ref": "#/entities/UserReconciledReply"
+      },
+      "description": "Reconciled Gmail replies matched to outbound threads."
+    },
+    "/users/{userId}/roiDeals/{dealId}": {
+      "schema": {
+        "$ref": "#/entities/UserRoiDeal"
+      },
+      "description": "Server-persisted ROI deals and outbound attribution records."
+    },
+    "/users/{userId}/roiSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/UserRoiSettings"
+      },
+      "description": "Per-user campaign cost and CRM webhook configuration."
+    },
+    "/users/{userId}/oauthStatus/{providerId}": {
+      "schema": {
+        "$ref": "#/entities/UserOAuthStatus"
+      },
+      "description": "Persistent non-secret Google/Gmail OAuth connection metadata."
+    },
+    "/users/{userId}/workspaceMemberships/{workspaceId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspaceMembershipIndex"
+      },
+      "description": "Per-user workspace membership lookup index."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": {
+        "$ref": "#/entities/Workspace"
+      },
+      "description": "Shared team workspaces with RBAC."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceMember"
+      },
+      "description": "Workspace member roles enforced by server RBAC and Firestore rules."
+    },
+    "/workspaceInvites/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceInvite"
+      },
+      "description": "Pending, accepted, and revoked team workspace invitations."
+    }
+  }
+}
